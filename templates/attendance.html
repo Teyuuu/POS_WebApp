@@ -1,0 +1,662 @@
+{% extends "base.html" %}
+
+{% block title %}Attendance Management{% endblock %}
+
+{% block content %}
+<style>
+  .attendance-container {
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  
+  .attendance-header {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 30px;
+    margin-bottom: 30px;
+  }
+  
+  .clock-card {
+    background: rgba(255,255,255,0.95);
+    padding: 30px;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    text-align: center;
+  }
+  
+  .clock-display {
+    font-size: 48px;
+    font-weight: bold;
+    color: #e74c3c;
+    margin: 20px 0;
+    font-family: 'Courier New', monospace;
+  }
+  
+  .date-display {
+    font-size: 24px;
+    color: #2c3e50;
+    margin-bottom: 10px;
+  }
+  
+  .day-display {
+    font-size: 18px;
+    color: #7f8c8d;
+  }
+  
+  .quick-actions {
+    background: rgba(255,255,255,0.95);
+    padding: 30px;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  }
+  
+  .action-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+    margin-bottom: 20px;
+  }
+  
+  .btn-time-in {
+    background: #27ae60;
+    color: white;
+    border: none;
+    padding: 20px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+    font-size: 16px;
+    transition: background 0.3s;
+  }
+  
+  .btn-time-in:hover {
+    background: #219a52;
+  }
+  
+  .btn-time-out {
+    background: #e74c3c;
+    color: white;
+    border: none;
+    padding: 20px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+    font-size: 16px;
+    transition: background 0.3s;
+  }
+  
+  .btn-time-out:hover {
+    background: #c0392b;
+  }
+  
+  .btn-time-in:disabled,
+  .btn-time-out:disabled {
+    background: #bdc3c7;
+    cursor: not-allowed;
+  }
+  
+  .current-status {
+    background: #ecf0f1;
+    padding: 15px;
+    border-radius: 8px;
+    text-align: center;
+  }
+  
+  .status-in {
+    background: #d5f4e6;
+    color: #27ae60;
+  }
+  
+  .status-out {
+    background: #fadbd8;
+    color: #e74c3c;
+  }
+  
+  .employee-selector {
+    margin-bottom: 20px;
+  }
+  
+  .employee-selector select {
+    width: 100%;
+    padding: 12px;
+    border: 2px solid #ddd;
+    border-radius: 8px;
+    font-size: 16px;
+  }
+  
+  .attendance-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 30px;
+    margin-bottom: 30px;
+  }
+  
+  .today-log {
+    background: rgba(255,255,255,0.95);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  }
+  
+  .log-header {
+    background: #e74c3c;
+    color: white;
+    padding: 20px;
+    font-size: 18px;
+    font-weight: bold;
+  }
+  
+  .log-content {
+    padding: 20px;
+    max-height: 400px;
+    overflow-y: auto;
+  }
+  
+  .log-entry {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 15px;
+    margin-bottom: 10px;
+    background: #f8f9fa;
+    border-radius: 8px;
+    border-left: 4px solid #3498db;
+  }
+  
+  .log-entry.time-in {
+    border-left-color: #27ae60;
+  }
+  
+  .log-entry.time-out {
+    border-left-color: #e74c3c;
+  }
+  
+  .log-action {
+    font-weight: bold;
+  }
+  
+  .log-time {
+    color: #7f8c8d;
+    font-size: 14px;
+  }
+  
+  .weekly-summary {
+    background: rgba(255,255,255,0.95);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  }
+  
+  .summary-header {
+    background: #34495e;
+    color: white;
+    padding: 20px;
+    font-size: 18px;
+    font-weight: bold;
+  }
+  
+  .summary-content {
+    padding: 20px;
+  }
+  
+  .summary-item {
+    display: flex;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid #eee;
+  }
+  
+  .summary-item:last-child {
+    border-bottom: none;
+  }
+  
+  .summary-label {
+    font-weight: bold;
+  }
+  
+  .summary-value {
+    color: #e74c3c;
+    font-weight: bold;
+  }
+  
+  .attendance-table {
+    background: rgba(255,255,255,0.95);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  }
+  
+  .table-header {
+    background: #e74c3c;
+    color: white;
+    padding: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  
+  .date-filter {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  
+  .date-filter input, .date-filter select {
+    padding: 8px;
+    border: none;
+    border-radius: 4px;
+  }
+  
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  
+  table th {
+    background: #34495e;
+    color: white;
+    padding: 15px 12px;
+    text-align: left;
+    font-weight: bold;
+  }
+  
+  table td {
+    padding: 15px 12px;
+    border-bottom: 1px solid #eee;
+  }
+  
+  table tr:hover {
+    background: #f8f9fa;
+  }
+  
+  .hours-worked {
+    font-weight: bold;
+    color: #27ae60;
+  }
+  
+  .overtime {
+    color: #f39c12;
+    font-weight: bold;
+  }
+  
+  .late {
+    color: #e74c3c;
+    font-weight: bold;
+  }
+  
+  .alert-message {
+    background: #fff3cd;
+    border: 1px solid #ffeaa7;
+    color: #856404;
+    padding: 15px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+  }
+  
+  .success-message {
+    background: #d4edda;
+    border: 1px solid #c3e6cb;
+    color: #155724;
+    padding: 15px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+  }
+</style>
+
+<div class="attendance-container">
+  <h1>🕒 Attendance Management System</h1>
+  
+  <!-- Flash Messages -->
+  {% if message %}
+  <div class="{% if message_type == 'success' %}success-message{% else %}alert-message{% endif %}">
+    {{ message }}
+  </div>
+  {% endif %}
+  
+  <!-- Clock and Quick Actions -->
+  <div class="attendance-header">
+    <!-- Digital Clock -->
+    <div class="clock-card">
+      <div class="day-display" id="day"></div>
+      <div class="date-display" id="date"></div>
+      <div class="clock-display" id="time"></div>
+      <div style="margin-top: 15px; font-size: 14px; color: #7f8c8d;">
+        Current Time (Philippine Standard Time)
+      </div>
+    </div>
+    
+    <!-- Attendance Actions -->
+    <div class="quick-actions">
+      <h3>Quick Actions</h3>
+      
+      <!-- Employee Selector -->
+      <div class="employee-selector">
+        <label>Select Employee:</label>
+        <select id="employeeSelect" onchange="updateEmployeeStatus()">
+          <option value="">Choose Employee</option>
+          {% for employee in employees %}
+          <option value="{{ employee.id }}">{{ employee.name }} - {{ employee.position }}</option>
+          {% else %}
+          <option value="1">John Doe - Manager</option>
+          <option value="2">Jane Smith - Driver</option>
+          <option value="3">Mike Johnson - Worker</option>
+          {% endfor %}
+        </select>
+      </div>
+      
+      <!-- Current Status -->
+      <div id="currentStatus" class="current-status">
+        <strong>Status:</strong> Please select an employee
+      </div>
+      
+      <!-- Action Buttons -->
+      <div class="action-buttons">
+        <button id="timeInBtn" class="btn-time-in" onclick="timeIn()" disabled>
+          🟢 Time In
+        </button>
+        <button id="timeOutBtn" class="btn-time-out" onclick="timeOut()" disabled>
+          🔴 Time Out
+        </button>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Today's Log and Weekly Summary -->
+  <div class="attendance-grid">
+    <!-- Today's Attendance Log -->
+    <div class="today-log">
+      <div class="log-header">Today's Activity</div>
+      <div class="log-content">
+        <div id="todayLogs">
+          {% for log in todays_logs %}
+          <div class="log-entry {{ log.action|lower|replace(' ', '-') }}">
+            <div>
+              <div class="log-action">{{ log.employee_name }} - {{ log.action }}</div>
+              <div class="log-time">{{ log.timestamp.strftime('%I:%M %p') }}</div>
+            </div>
+          </div>
+          {% else %}
+          <div style="text-align: center; color: #666; padding: 30px;">
+            No activity recorded today
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    
+    <!-- Weekly Summary -->
+    <div class="weekly-summary">
+      <div class="summary-header">This Week's Summary</div>
+      <div class="summary-content">
+        {% if weekly_summary %}
+        <div class="summary-item">
+          <span class="summary-label">Total Hours Worked:</span>
+          <span class="summary-value">{{ weekly_summary.total_hours }}h</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Days Present:</span>
+          <span class="summary-value">{{ weekly_summary.days_present }}/7</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Average Daily Hours:</span>
+          <span class="summary-value">{{ weekly_summary.avg_hours }}h</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Overtime Hours:</span>
+          <span class="summary-value">{{ weekly_summary.overtime }}h</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Late Arrivals:</span>
+          <span class="summary-value">{{ weekly_summary.late_count }}</span>
+        </div>
+        {% else %}
+        <div style="text-align: center; color: #666; padding: 30px;">
+          No data available for this week
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  
+  <!-- Attendance History Table -->
+  <div class="attendance-table">
+    <div class="table-header">
+      <h2>Attendance History</h2>
+      <div class="date-filter">
+        <label>Filter by:</label>
+        <select onchange="filterAttendance()">
+          <option value="week">This Week</option>
+          <option value="month">This Month</option>
+          <option value="all">All Records</option>
+        </select>
+        <input type="date" id="dateFrom" onchange="filterAttendance()">
+        <span>to</span>
+        <input type="date" id="dateTo" onchange="filterAttendance()">
+      </div>
+    </div>
+    
+    <table id="attendanceTable">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Employee</th>
+          <th>Time In</th>
+          <th>Time Out</th>
+          <th>Hours Worked</th>
+          <th>Status</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for record in attendance_records %}
+        <tr>
+          <td>{{ record.date.strftime('%Y-%m-%d') }}</td>
+          <td>{{ record.employee_name }}</td>
+          <td>{{ record.time_in.strftime('%I:%M %p') if record.time_in else '-' }}</td>
+          <td>{{ record.time_out.strftime('%I:%M %p') if record.time_out else '-' }}</td>
+          <td class="hours-worked">
+            {% if record.hours_worked %}
+              {{ record.hours_worked }}h
+              {% if record.hours_worked > 8 %}
+              <span class="overtime">(+{{ record.hours_worked - 8 }}h OT)</span>
+              {% endif %}
+            {% else %}-{% endif %}
+          </td>
+          <td>
+            {% if record.is_late %}
+            <span class="late">Late</span>
+            {% elif record.time_in and record.time_out %}
+            <span style="color: #27ae60;">Complete</span>
+            {% elif record.time_in %}
+            <span style="color: #f39c12;">In Progress</span>
+            {% else %}
+            <span style="color: #e74c3c;">Absent</span>
+            {% endif %}
+          </td>
+          <td>{{ record.notes or '-' }}</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" style="text-align: center; padding: 30px; color: #666;">
+            No attendance records found
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  let currentEmployee = null;
+  let currentStatus = 'out'; // 'in' or 'out'
+  
+  // Update clock every second
+  function updateClock() {
+    const now = new Date();
+    const options = { timeZone: 'Asia/Manila' };
+    
+    document.getElementById("day").textContent = now.toLocaleDateString("en-US", { 
+      weekday: 'long', 
+      ...options 
+    });
+    document.getElementById("date").textContent = now.toLocaleDateString("en-US", { 
+      month: 'long', 
+      day: 'numeric', 
+      year: 'numeric',
+      ...options 
+    });
+    document.getElementById("time").textContent = now.toLocaleTimeString("en-US", options);
+  }
+  
+  setInterval(updateClock, 1000);
+  updateClock();
+  
+  // Update employee status and button states
+  function updateEmployeeStatus() {
+    const select = document.getElementById('employeeSelect');
+    const timeInBtn = document.getElementById('timeInBtn');
+    const timeOutBtn = document.getElementById('timeOutBtn');
+    const statusDiv = document.getElementById('currentStatus');
+    
+    if (select.value) {
+      currentEmployee = select.value;
+      // In a real app, you'd fetch the current status from the server
+      // For now, assume they're clocked out
+      currentStatus = 'out';
+      
+      if (currentStatus === 'out') {
+        statusDiv.innerHTML = '<strong>Status:</strong> <span style="color: #e74c3c;">Clocked Out</span>';
+        statusDiv.className = 'current-status status-out';
+        timeInBtn.disabled = false;
+        timeOutBtn.disabled = true;
+      } else {
+        statusDiv.innerHTML = '<strong>Status:</strong> <span style="color: #27ae60;">Clocked In</span>';
+        statusDiv.className = 'current-status status-in';
+        timeInBtn.disabled = true;
+        timeOutBtn.disabled = false;
+      }
+    } else {
+      currentEmployee = null;
+      statusDiv.innerHTML = '<strong>Status:</strong> Please select an employee';
+      statusDiv.className = 'current-status';
+      timeInBtn.disabled = true;
+      timeOutBtn.disabled = true;
+    }
+  }
+  
+  // Time In function
+  function timeIn() {
+    if (!currentEmployee) {
+      alert('Please select an employee first');
+      return;
+    }
+    
+    if (confirm('Clock in now?')) {
+      // Submit to backend
+      fetch('/attendance/time-in', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          employee_id: currentEmployee,
+          timestamp: new Date().toISOString()
+        })
+      })
+      .then(response => response.json())
+      .then(data => {
+        if (data.success) {
+          addLogEntry('Time In');
+          currentStatus = 'in';
+          updateEmployeeStatus();
+          location.reload(); // Refresh to show updated data
+        } else {
+          alert('Error: ' + data.message);
+        }
+      })
+      .catch(error => {
+        console.error('Error:', error);
+        // Fallback - add to local log
+        addLogEntry('Time In');
+        currentStatus = 'in';
+        updateEmployeeStatus();
+      });
+    }
+  }
+  
+  // Time Out function
+  function timeOut() {
+    if (!currentEmployee) {
+      alert('Please select an employee first');
+      return;
+    }
+    
+    if (confirm('Clock out now?')) {
+      // Submit to backend
+      fetch('/attendance/time-out', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          employee_id: currentEmployee,
+          timestamp: new Date().toISOString()
+        })
+      })
+      .then(response => response.json())
+      .then(data => {
+        if (data.success) {
+          addLogEntry('Time Out');
+          currentStatus = 'out';
+          updateEmployeeStatus();
+          location.reload(); // Refresh to show updated data
+        } else {
+          alert('Error: ' + data.message);
+        }
+      })
+      .catch(error => {
+        console.error('Error:', error);
+        // Fallback - add to local log
+        addLogEntry('Time Out');
+        currentStatus = 'out';
+        updateEmployeeStatus();
+      });
+    }
+  }
+  
+  // Add log entry to today's activity
+  function addLogEntry(action) {
+    const now = new Date();
+    const employeeName = document.getElementById('employeeSelect').selectedOptions[0].text.split(' - ')[0];
+    
+    const logDiv = document.getElementById('todayLogs');
+    const entry = document.createElement('div');
+    entry.className = `log-entry ${action.toLowerCase().replace(' ', '-')}`;
+    entry.innerHTML = `
+      <div>
+        <div class="log-action">${employeeName} - ${action}</div>
+        <div class="log-time">${now.toLocaleTimeString('en-US', { 
+          hour: 'numeric', 
+          minute: '2-digit', 
+          hour12: true 
+        })}</div>
+      </div>
+    `;
+    
+    logDiv.insertBefore(entry, logDiv.firstChild);
+  }
+  
+  // Filter attendance records
+  function filterAttendance() {
+    // This would typically make an AJAX request to filter server-side
+    console.log('Filtering attendance records...');
+  }
+  
+  // Initialize
+  document.addEventListener('DOMContentLoaded', function() {
+    updateEmployeeStatus();
+  });
+</script>
+
+{% endblock %}

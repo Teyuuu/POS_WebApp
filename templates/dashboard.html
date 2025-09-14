@@ -1,0 +1,816 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - CAMTS{% endblock %}
+
+{% block content %}
+<style>
+  .dashboard-container {
+    max-width: 1600px;
+    margin: 0 auto;
+    padding: 0 20px;
+  }
+  
+  /* Header Section */
+  .dashboard-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 30px;
+    background: rgba(255,255,255,0.95);
+    padding: 25px;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  }
+  
+  .welcome-section h1 {
+    margin: 0;
+    color: #2c3e50;
+    font-size: 28px;
+  }
+  
+  .date-time {
+    text-align: right;
+    color: #7f8c8d;
+  }
+  
+  .current-time {
+    font-size: 24px;
+    font-weight: bold;
+    color: #e74c3c;
+  }
+  
+  .current-date {
+    font-size: 14px;
+  }
+  
+  /* KPI Cards */
+  .kpi-section {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 20px;
+    margin-bottom: 30px;
+  }
+  
+  .kpi-card {
+    background: rgba(255,255,255,0.95);
+    padding: 25px;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 4px;
+    background: var(--accent-color);
+  }
+  
+  .kpi-card.sales { --accent-color: #e74c3c; }
+  .kpi-card.inventory { --accent-color: #27ae60; }
+  .kpi-card.accounts { --accent-color: #f39c12; }
+  .kpi-card.deliveries { --accent-color: #3498db; }
+  
+  .kpi-value {
+    font-size: 36px;
+    font-weight: bold;
+    color: var(--accent-color);
+    margin-bottom: 8px;
+  }
+  
+  .kpi-label {
+    color: #7f8c8d;
+    font-size: 14px;
+    margin-bottom: 10px;
+  }
+  
+  .kpi-change {
+    font-size: 12px;
+    padding: 4px 8px;
+    border-radius: 20px;
+  }
+  
+  .kpi-change.positive {
+    background: #d5f4e6;
+    color: #27ae60;
+  }
+  
+  .kpi-change.negative {
+    background: #fadbd8;
+    color: #e74c3c;
+  }
+  
+  .kpi-change.neutral {
+    background: #f8f9fa;
+    color: #7f8c8d;
+  }
+  
+  /* Dashboard Grid */
+  .dashboard-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+    gap: 25px;
+    margin-bottom: 30px;
+  }
+  
+  .dashboard-card {
+    background: rgba(255,255,255,0.95);
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    overflow: hidden;
+  }
+  
+  .card-header {
+    background: linear-gradient(135deg, #e74c3c, #c0392b);
+    color: white;
+    padding: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  
+  .card-header h2 {
+    margin: 0;
+    font-size: 18px;
+  }
+  
+  .card-actions {
+    display: flex;
+    gap: 10px;
+  }
+  
+  .btn-small {
+    padding: 6px 12px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: bold;
+    background: rgba(255,255,255,0.2);
+    color: white;
+    transition: background 0.3s;
+  }
+  
+  .btn-small:hover {
+    background: rgba(255,255,255,0.3);
+  }
+  
+  .chart-container {
+    padding: 20px;
+    height: 250px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  
+  .chart-container canvas {
+    max-width: 100%;
+    max-height: 100%;
+  }
+  
+  .data-table {
+    max-height: 200px;
+    overflow-y: auto;
+  }
+  
+  .data-table table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  
+  .data-table th {
+    background: #f8f9fa;
+    padding: 12px;
+    text-align: left;
+    font-weight: bold;
+    color: #2c3e50;
+    border-bottom: 2px solid #e9ecef;
+    position: sticky;
+    top: 0;
+  }
+  
+  .data-table td {
+    padding: 12px;
+    border-bottom: 1px solid #e9ecef;
+  }
+  
+  .data-table tr:hover {
+    background: #f8f9fa;
+  }
+  
+  .status-badge {
+    padding: 4px 8px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: bold;
+    text-transform: uppercase;
+  }
+  
+  .status-available {
+    background: #d5f4e6;
+    color: #27ae60;
+  }
+  
+  .status-low-stock {
+    background: #fef9e7;
+    color: #f39c12;
+  }
+  
+  .status-out-of-stock {
+    background: #fadbd8;
+    color: #e74c3c;
+  }
+  
+  .status-delivered {
+    background: #d5f4e6;
+    color: #27ae60;
+  }
+  
+  .status-pending {
+    background: #fef9e7;
+    color: #f39c12;
+  }
+  
+  .status-overdue {
+    background: #fadbd8;
+    color: #e74c3c;
+    animation: pulse 2s infinite;
+  }
+  
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.7; }
+  }
+  
+  .amount {
+    font-weight: bold;
+    color: #27ae60;
+  }
+  
+  .overdue {
+    color: #e74c3c;
+    font-weight: bold;
+  }
+  
+  /* Quick Actions */
+  .quick-actions {
+    background: rgba(255,255,255,0.95);
+    padding: 25px;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    margin-bottom: 30px;
+  }
+  
+  .actions-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 15px;
+  }
+  
+  .action-button {
+    display: flex;
+    align-items: center;
+    padding: 15px;
+    background: linear-gradient(135deg, #3498db, #2980b9);
+    color: white;
+    text-decoration: none;
+    border-radius: 8px;
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  
+  .action-button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(52, 152, 219, 0.3);
+    color: white;
+    text-decoration: none;
+  }
+  
+  .action-button.sales { background: linear-gradient(135deg, #e74c3c, #c0392b); }
+  .action-button.inventory { background: linear-gradient(135deg, #27ae60, #229954); }
+  .action-button.accounts { background: linear-gradient(135deg, #f39c12, #e67e22); }
+  .action-button.delivery { background: linear-gradient(135deg, #9b59b6, #8e44ad); }
+  
+  .action-icon {
+    font-size: 24px;
+    margin-right: 12px;
+  }
+  
+  .action-text {
+    font-weight: bold;
+  }
+  
+  /* Recent Activity */
+  .recent-activity {
+    background: rgba(255,255,255,0.95);
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    overflow: hidden;
+  }
+  
+  .activity-header {
+    background: #34495e;
+    color: white;
+    padding: 20px;
+  }
+  
+  .activity-list {
+    max-height: 300px;
+    overflow-y: auto;
+  }
+  
+  .activity-item {
+    padding: 15px 20px;
+    border-bottom: 1px solid #e9ecef;
+    display: flex;
+    align-items: center;
+  }
+  
+  .activity-item:last-child {
+    border-bottom: none;
+  }
+  
+  .activity-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-right: 15px;
+    font-size: 16px;
+    color: white;
+  }
+  
+  .activity-icon.sale { background: #e74c3c; }
+  .activity-icon.inventory { background: #27ae60; }
+  .activity-icon.delivery { background: #3498db; }
+  .activity-icon.account { background: #f39c12; }
+  
+  .activity-content {
+    flex: 1;
+  }
+  
+  .activity-title {
+    font-weight: bold;
+    margin-bottom: 4px;
+  }
+  
+  .activity-time {
+    font-size: 12px;
+    color: #7f8c8d;
+  }
+  
+  .no-data {
+    text-align: center;
+    padding: 40px 20px;
+    color: #7f8c8d;
+  }
+  
+  .no-data-icon {
+    font-size: 48px;
+    margin-bottom: 15px;
+    opacity: 0.5;
+  }
+</style>
+
+<div class="dashboard-container">
+  <!-- Header -->
+  <div class="dashboard-header">
+    <div class="welcome-section">
+      <h1>📊 Dashboard Overview</h1>
+      <p>Welcome back! Here's what's happening with your business today.</p>
+    </div>
+    <div class="date-time">
+      <div class="current-time" id="currentTime"></div>
+      <div class="current-date" id="currentDate"></div>
+    </div>
+  </div>
+  
+  <!-- KPI Cards -->
+  <div class="kpi-section">
+    <div class="kpi-card sales">
+      <div class="kpi-value">₱{{ "%.0f"|format(total_sales or 0) }}</div>
+      <div class="kpi-label">Total Sales</div>
+      <div class="kpi-change positive">↗ +12.5% this month</div>
+    </div>
+    <div class="kpi-card inventory">
+      <div class="kpi-value">{{ total_inventory or 0 }}</div>
+      <div class="kpi-label">Total Stock (sacks)</div>
+      <div class="kpi-change neutral">→ Same as last week</div>
+    </div>
+    <div class="kpi-card accounts">
+      <div class="kpi-value">₱{{ "%.0f"|format(total_payable or 0) }}</div>
+      <div class="kpi-label">Outstanding Payables</div>
+      <div class="kpi-change negative">↗ +5.2% from last month</div>
+    </div>
+    <div class="kpi-card deliveries">
+      <div class="kpi-value">{{ delivery_data|length }}</div>
+      <div class="kpi-label">Active Deliveries</div>
+      <div class="kpi-change positive">↗ +3 new deliveries</div>
+    </div>
+  </div>
+  
+  <!-- Quick Actions -->
+  <div class="quick-actions">
+    <h3>⚡ Quick Actions</h3>
+    <div class="actions-grid">
+      <a href="{{ url_for('sales') }}" class="action-button sales">
+        <span class="action-icon">💰</span>
+        <span class="action-text">Record Sale</span>
+      </a>
+      <a href="{{ url_for('inventory') }}" class="action-button inventory">
+        <span class="action-icon">📦</span>
+        <span class="action-text">Manage Inventory</span>
+      </a>
+      <a href="{{ url_for('accounts') }}" class="action-button accounts">
+        <span class="action-icon">📑</span>
+        <span class="action-text">Pay Bills</span>
+      </a>
+      <a href="{{ url_for('delivery') }}" class="action-button delivery">
+        <span class="action-icon">🚚</span>
+        <span class="action-text">Schedule Delivery</span>
+      </a>
+    </div>
+  </div>
+  
+  <!-- Main Dashboard Grid -->
+  <div class="dashboard-grid">
+    <!-- Sales Card -->
+    <div class="dashboard-card">
+      <div class="card-header">
+        <h2>💰 Recent Sales</h2>
+        <div class="card-actions">
+          <button class="btn-small" onclick="refreshChart('sales')">↻</button>
+          <a href="{{ url_for('sales') }}" class="btn-small">View All</a>
+        </div>
+      </div>
+      <div class="chart-container">
+        <canvas id="salesChart"></canvas>
+      </div>
+      <div class="data-table">
+        <table>
+          <thead>
+            <tr>
+              <th>Company</th>
+              <th>Product</th>
+              <th>Amount</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for sale in sales_data[:5] %}
+            <tr>
+              <td>{{ sale.company }}</td>
+              <td>{{ sale.product or 'Standard Charcoal' }}</td>
+              <td class="amount">₱{{ "%.2f"|format(sale.amount) }}</td>
+              <td>{{ sale.date.strftime('%m/%d') if sale.date else 'Today' }}</td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="4" class="no-data">No sales recorded yet.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    
+    <!-- Inventory Card -->
+    <div class="dashboard-card">
+      <div class="card-header">
+        <h2>📦 Inventory Status</h2>
+        <div class="card-actions">
+          <button class="btn-small" onclick="refreshChart('inventory')">↻</button>
+          <a href="{{ url_for('inventory') }}" class="btn-small">Manage</a>
+        </div>
+      </div>
+      <div class="chart-container">
+        <canvas id="inventoryChart"></canvas>
+      </div>
+      <div class="data-table">
+        <table>
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>Quantity</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in inventory_data %}
+            <tr>
+              <td>{{ item.product|capitalize }} Charcoal</td>
+              <td>{{ item.qty }} sacks</td>
+              <td>
+                {% if item.qty == 0 %}
+                <span class="status-badge status-out-of-stock">Out of Stock</span>
+                {% elif item.qty < 5 %}
+                <span class="status-badge status-low-stock">Low Stock</span>
+                {% else %}
+                <span class="status-badge status-available">Available</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="3" class="no-data">No inventory items.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    
+    <!-- Accounts Payable Card -->
+    <div class="dashboard-card">
+      <div class="card-header">
+        <h2>📑 Accounts Payable</h2>
+        <div class="card-actions">
+          <button class="btn-small" onclick="refreshChart('accounts')">↻</button>
+          <a href="{{ url_for('accounts') }}" class="btn-small">Pay Bills</a>
+        </div>
+      </div>
+      <div class="chart-container">
+        <canvas id="accountsChart"></canvas>
+      </div>
+      <div class="data-table">
+        <table>
+          <thead>
+            <tr>
+              <th>Company</th>
+              <th>Amount</th>
+              <th>Due Date</th>
+            </tr>
+          </thead>
+          <tbody>
+          {% for acc in accounts_data[:5] %}
+          <tr>
+            <td>{{ acc.company }}</td>
+            <td class="amount">₱{{ "%.2f"|format(acc.payable) }}</td>
+            <td>
+              {% if acc.due_status %}
+                {% if "OVERDUE" in acc.due_status %}
+                  <span class="overdue">{{ acc.due_status }}</span>
+              {% else %}
+                {{ acc.due_status }}
+              {% endif %}
+              {% else %}
+                Not Set
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+          <td colspan="3" class="no-data">No accounts payable.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+        </table>
+      </div>
+    </div>
+    
+    <!-- Deliveries Card -->
+    <div class="dashboard-card">
+      <div class="card-header">
+        <h2>🚚 Recent Deliveries</h2>
+        <div class="card-actions">
+          <button class="btn-small" onclick="refreshChart('delivery')">↻</button>
+          <a href="{{ url_for('delivery') }}" class="btn-small">Schedule</a>
+        </div>
+      </div>
+      <div class="chart-container">
+        <canvas id="deliveryChart"></canvas>
+      </div>
+      <div class="data-table">
+        <table>
+          <thead>
+            <tr>
+              <th>Company</th>
+              <th>Product</th>
+              <th>Qty</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for d in delivery_data[:5] %}
+            <tr>
+              <td>{{ d.company }}</td>
+              <td>{{ d.product }}</td>
+              <td>{{ d.qty }} sacks</td>
+              <td>
+                {% if d.status == 'Delivered' %}
+                <span class="status-badge status-delivered">{{ d.status }}</span>
+                {% else %}
+                <span class="status-badge status-pending">{{ d.status }}</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="4" class="no-data">No deliveries recorded.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Recent Activity -->
+  <div class="recent-activity">
+    <div class="activity-header">
+      <h3>🕒 Recent Activity</h3>
+    </div>
+    <div class="activity-list">
+      {% set recent_activities = [] %}
+      {% for sale in sales_data[:3] %}
+        {% set _ = recent_activities.append({
+          'type': 'sale',
+          'title': 'New sale recorded',
+          'description': sale.company + ' - ₱' + "%.2f"|format(sale.amount),
+          'time': sale.date if sale.date else 'Just now'
+        }) %}
+      {% endfor %}
+      
+      {% for item in inventory_data if item.qty < 5 %}
+        {% set _ = recent_activities.append({
+          'type': 'inventory',
+          'title': 'Low stock alert',
+          'description': item.product|capitalize + ' Charcoal (' + item.qty|string + ' left)',
+          'time': 'Now'
+        }) %}
+      {% endfor %}
+      
+      {% for delivery in delivery_data[:2] if delivery.status != 'Delivered' %}
+        {% set _ = recent_activities.append({
+          'type': 'delivery',
+          'title': 'Delivery scheduled',
+          'description': delivery.company + ' - ' + delivery.product,
+          'time': delivery.date.strftime('%m/%d %H:%M') if delivery.date else 'Today'
+        }) %}
+      {% endfor %}
+      
+      {% for activity in recent_activities[:6] %}
+      <div class="activity-item">
+        <div class="activity-icon {{ activity.type }}">
+          {% if activity.type == 'sale' %}💰
+          {% elif activity.type == 'inventory' %}📦
+          {% elif activity.type == 'delivery' %}🚚
+          {% else %}📑
+          {% endif %}
+        </div>
+        <div class="activity-content">
+          <div class="activity-title">{{ activity.title }}</div>
+          <div>{{ activity.description }}</div>
+          <div class="activity-time">{{ activity.time }}</div>
+        </div>
+      </div>
+      {% else %}
+      <div class="no-data">
+        <div class="no-data-icon">🎯</div>
+        <div>No recent activity to display</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  // Update time and date
+  function updateDateTime() {
+    const now = new Date();
+    document.getElementById('currentTime').textContent = now.toLocaleTimeString();
+    document.getElementById('currentDate').textContent = now.toLocaleDateString('en-US', {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric'
+    });
+  }
+  
+  setInterval(updateDateTime, 1000);
+  updateDateTime();
+  
+  // Chart configurations
+  const chartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        display: false
+      }
+    },
+    scales: {
+      y: {
+        beginAtZero: true,
+        grid: {
+          display: false
+        }
+      },
+      x: {
+        grid: {
+          display: false
+        }
+      }
+    }
+  };
+  
+  // Sales Chart
+  const salesChart = new Chart(document.getElementById('salesChart'), {
+    type: 'bar',
+    data: {
+      labels: [{% for sale in sales_data[:5] %}"{{ sale.company[:10] }}{{ '...' if sale.company|length > 10 else '' }}",{% endfor %}],
+      datasets: [{
+        label: 'Sales Amount',
+        data: [{% for sale in sales_data[:5] %}{{ sale.amount }},{% endfor %}],
+        backgroundColor: 'rgba(231, 76, 60, 0.8)',
+        borderColor: 'rgba(231, 76, 60, 1)',
+        borderWidth: 1,
+        borderRadius: 4
+      }]
+    },
+    options: chartOptions
+  });
+  
+  // Inventory Chart
+  const inventoryChart = new Chart(document.getElementById('inventoryChart'), {
+    type: 'doughnut',
+    data: {
+      labels: [{% for item in inventory_data %}"{{ item.product|capitalize }}",{% endfor %}],
+      datasets: [{
+        data: [{% for item in inventory_data %}{{ item.qty }},{% endfor %}],
+        backgroundColor: [
+          'rgba(231, 76, 60, 0.8)',
+          'rgba(52, 152, 219, 0.8)',
+          'rgba(46, 204, 113, 0.8)',
+          'rgba(155, 89, 182, 0.8)',
+          'rgba(241, 196, 15, 0.8)'
+        ],
+        borderWidth: 2,
+        borderColor: '#fff'
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: 'bottom'
+        }
+      }
+    }
+  });
+  
+  // Accounts Chart
+  const accountsChart = new Chart(document.getElementById('accountsChart'), {
+    type: 'bar',
+    data: {
+      labels: [{% for acc in accounts_data[:5] %}"{{ acc.company[:10] }}{{ '...' if acc.company|length > 10 else '' }}",{% endfor %}],
+      datasets: [{
+        label: 'Payable Amount',
+        data: [{% for acc in accounts_data[:5] %}{{ acc.payable }},{% endfor %}],
+        backgroundColor: 'rgba(243, 156, 18, 0.8)',
+        borderColor: 'rgba(243, 156, 18, 1)',
+        borderWidth: 1,
+        borderRadius: 4
+      }]
+    },
+    options: chartOptions
+  });
+  
+  // Delivery Chart
+  const deliveryChart = new Chart(document.getElementById('deliveryChart'), {
+    type: 'bar',
+    data: {
+      labels: [{% for d in delivery_data[:5] %}"{{ d.company[:10] }}{{ '...' if d.company|length > 10 else '' }}",{% endfor %}],
+      datasets: [{
+        label: 'Delivery Quantity',
+        data: [{% for d in delivery_data[:5] %}{{ d.qty }},{% endfor %}],
+        backgroundColor: 'rgba(52, 152, 219, 0.8)',
+        borderColor: 'rgba(52, 152, 219, 1)',
+        borderWidth: 1,
+        borderRadius: 4
+      }]
+    },
+    options: chartOptions
+  });
+  
+  // Refresh chart function
+  function refreshChart(type) {
+    location.reload();
+  }
+  
+  // Auto-refresh dashboard every 5 minutes
+  setTimeout(() => {
+    location.reload();
+  }, 5 * 60 * 1000);
+</script>
+
+{% endblock %}

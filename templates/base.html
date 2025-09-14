@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>{% block title %}Dashboard{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <style>
+    /* Sidebar Container */
+    #sidebar {
+      width: 220px;
+      min-height: 100vh;
+      background: linear-gradient(180deg, #e74c3c, #000); /* red to black gradient */
+      color: #fff;
+      padding: 20px 0;
+      position: fixed;
+      top: 0;
+      left: 0;
+      transition: width 0.3s;
+    }
+
+    #sidebar.collapsed {
+      width: 70px;
+    }
+
+    /* Sidebar Header (only text now) */
+    .sidebar-header {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .sidebar-header span {
+      font-size: 20px;
+      font-weight: bold;
+      white-space: nowrap;
+      transition: opacity 0.3s;
+    }
+
+    #sidebar.collapsed .sidebar-header span {
+      opacity: 0;  /* hide text when collapsed */
+    }
+
+    /* Sidebar Menu */
+    #sidebar ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    #sidebar ul li {
+      margin: 15px 0;
+    }
+
+    #sidebar ul li a {
+      display: flex;
+      align-items: center;
+      color: #ecf0f1;
+      text-decoration: none;
+      padding: 10px 20px;
+      transition: background 0.3s;
+    }
+
+    #sidebar ul li a:hover {
+      background: #34495e;
+      border-radius: 6px;
+    }
+
+    #sidebar ul li a span {
+      margin-left: 12px;
+      white-space: nowrap;
+      transition: opacity 0.3s;
+    }
+    #sidebar.collapsed ul li a span {
+      opacity: 0;
+    }
+
+    /* Sidebar Icons */
+    #sidebar ul li a img {
+      width: 24px;
+      height: 24px;
+    }
+
+    /* Sidebar toggle logo button */
+    #sidebar-toggle {
+      position: absolute;
+      top: 20px;
+      
+      background: none;
+      border: none;
+      cursor: pointer;
+      z-index: 1000;
+    }
+
+    #sidebar-toggle img {
+      width: 40px;  /* Adjust logo size */
+      height: 40px;
+      border-radius: 50%;
+      transition: transform 0.3s ease;
+    }
+
+    #sidebar-toggle img:hover {
+      transform: scale(1.1);
+    }
+
+    /* Content Area */
+    #content {
+      margin-left: 240px;
+      padding: 30px;
+      transition: margin-left 0.3s;
+    }
+    #sidebar.collapsed ~ #content {
+      margin-left: 70px;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      color: #333;
+      display: flex;
+      position: relative;
+      min-height: 100vh;
+      background: #f5f7fa; /* fallback */
+    }
+
+    /* Centered faint logo in the background */
+    body::before {
+      content: "";
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: url("{{ url_for('static', filename='icons/logo.png') }}") no-repeat center center;
+      background-size: 500px;
+      opacity: 0.30;
+      z-index: -1;
+    }
+
+    /* Dashboard grid */
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+}
+
+/* Cards for charts + tables */
+.card {
+  background: rgba(255,255,255,0.9);
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+
+/* Tables */
+.card table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 15px;
+}
+
+.card table th, .card table td {
+  border: 1px solid #ddd;
+  padding: 8px;
+  text-align: center;
+}
+
+.card table th {
+  background: #e74c3c;
+  color: #fff;
+}
+
+/* Notification Badge */
+.badge {
+  background: #e74c3c; /* red */
+  color: white;
+  font-size: 12px;
+  font-weight: bold;
+  padding: 3px 7px;
+  border-radius: 12px;
+  margin-left: 8px;
+}
+
+
+  </style>
+</head>
+<body>
+
+  <!-- Sidebar -->
+  <div id="sidebar">
+    <!-- Toggle button now logo -->
+    <button id="sidebar-toggle">
+      <img src="{{ url_for('static', filename='icons/logo.png') }}" alt="Toggle Sidebar">
+    </button>
+
+    <div class="sidebar-header">
+      <span>CAMTS</span>
+    </div>
+
+    <ul>
+      <li><a href="{{ url_for('dashboard') }}"><img src="{{ url_for('static', filename='icons/dashboard.png') }}"><span>Dashboard</span></a></li>
+      <li><a href="{{ url_for('sales') }}"><img src="{{ url_for('static', filename='icons/sales.png') }}"><span>Sales</span></a></li>
+      <li><a href="{{ url_for('accounts') }}"><img src="{{ url_for('static', filename='icons/accounts.png') }}"><span>Accounts</span></a></li>
+      <li><a href="{{ url_for('delivery') }}"><img src="{{ url_for('static', filename='icons/delivery.png') }}"><span>Delivery</span></a></li>
+      <li><a href="{{ url_for('inventory') }}"><img src="{{ url_for('static', filename='icons/inventory.png') }}"><span>Inventory</span></a></li>
+      <li><a href="{{ url_for('attendance') }}"><img src="{{ url_for('static', filename='icons/attendance.png') }}"><span>Attendance</span></a></li>
+      <li><a href="{{ url_for('alerts') }}">
+      <img src="{{ url_for('static', filename='icons/alerts.png') }}">
+      <span>Alerts</span>
+      {% if alert_count > 0 %}
+      <span class="badge">{{ alert_count }}</span>
+      {% endif %}
+      </a></li>
+    </ul>
+  </div>
+
+  <!-- Content -->
+  <div id="content">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert {{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </div>
+
+  <script>
+    // Sidebar toggle
+    document.getElementById("sidebar-toggle").addEventListener("click", function () {
+      document.getElementById("sidebar").classList.toggle("collapsed");
+    });
+  </script>
+
+</body>
+</html>

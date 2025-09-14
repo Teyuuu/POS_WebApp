@@ -1,0 +1,684 @@
+{% extends "base.html" %}
+
+{% block title %}Accounts Payable{% endblock %}
+
+{% block content %}
+<style>
+  .accounts-container {
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+  
+  .accounts-header {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 20px;
+    margin-bottom: 30px;
+  }
+  
+  .summary-card {
+    background: rgba(255,255,255,0.95);
+    padding: 25px;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    text-align: center;
+  }
+  
+  .summary-value {
+    font-size: 32px;
+    font-weight: bold;
+    margin-bottom: 8px;
+  }
+  
+  .summary-label {
+    color: #7f8c8d;
+    font-size: 14px;
+  }
+  
+  .total-payable { color: #e74c3c; }
+  .overdue { color: #c0392b; }
+  .due-soon { color: #f39c12; }
+  .paid-this-month { color: #27ae60; }
+  
+  .accounts-form {
+    background: rgba(255,255,255,0.95);
+    padding: 30px;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    margin-bottom: 30px;
+  }
+  
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+    margin-bottom: 20px;
+  }
+  
+  .form-group {
+    display: flex;
+    flex-direction: column;
+  }
+  
+  .form-group label {
+    margin-bottom: 8px;
+    font-weight: bold;
+    color: #2c3e50;
+  }
+  
+  .form-group input, .form-group select, .form-group textarea {
+    padding: 12px;
+    border: 2px solid #ddd;
+    border-radius: 8px;
+    font-size: 14px;
+    transition: border-color 0.3s;
+  }
+  
+  .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+    outline: none;
+    border-color: #e74c3c;
+  }
+  
+  .btn-primary {
+    background: #e74c3c;
+    color: white;
+    border: none;
+    padding: 15px 30px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+    font-size: 16px;
+    transition: background 0.3s;
+  }
+  
+  .btn-primary:hover {
+    background: #c0392b;
+  }
+  
+  .accounts-table {
+    background: rgba(255,255,255,0.95);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  }
+  
+  .table-header {
+    background: #e74c3c;
+    color: white;
+    padding: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  
+  .table-controls {
+    display: flex;
+    gap: 15px;
+    align-items: center;
+  }
+  
+  .search-box, .filter-select {
+    padding: 8px 12px;
+    border: none;
+    border-radius: 6px;
+    background: rgba(255,255,255,0.9);
+  }
+  
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  
+  table th {
+    background: #34495e;
+    color: white;
+    padding: 15px 12px;
+    text-align: left;
+    font-weight: bold;
+  }
+  
+  table td {
+    padding: 15px 12px;
+    border-bottom: 1px solid #eee;
+  }
+  
+  table tr:hover {
+    background: #f8f9fa;
+  }
+  
+  .status-badge {
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: bold;
+    text-transform: uppercase;
+  }
+  
+  .status-pending {
+    background: #fef9e7;
+    color: #f39c12;
+  }
+  
+  .status-overdue {
+    background: #fadbd8;
+    color: #e74c3c;
+  }
+  
+  .status-due-soon {
+    background: #fff3cd;
+    color: #856404;
+  }
+  
+  .status-paid {
+    background: #d5f4e6;
+    color: #27ae60;
+  }
+  
+  .amount {
+    font-weight: bold;
+    font-size: 16px;
+  }
+  
+  .overdue-row {
+    border-left: 4px solid #e74c3c;
+  }
+  
+  .due-soon-row {
+    border-left: 4px solid #f39c12;
+  }
+  
+  .action-buttons {
+    display: flex;
+    gap: 5px;
+  }
+  
+  .btn-small {
+    padding: 6px 12px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: bold;
+  }
+  
+  .btn-pay { background: #27ae60; color: white; }
+  .btn-edit { background: #3498db; color: white; }
+  .btn-delete { background: #e74c3c; color: white; }
+  
+  .priority-high { color: #e74c3c; font-weight: bold; }
+  .priority-medium { color: #f39c12; font-weight: bold; }
+  .priority-low { color: #27ae60; font-weight: bold; }
+  
+  .modal {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.5);
+    z-index: 1000;
+  }
+  
+  .modal-content {
+    background: white;
+    margin: 50px auto;
+    padding: 30px;
+    border-radius: 12px;
+    width: 90%;
+    max-width: 600px;
+    max-height: 80vh;
+    overflow-y: auto;
+  }
+  
+  .close {
+    float: right;
+    font-size: 28px;
+    font-weight: bold;
+    cursor: pointer;
+    color: #aaa;
+  }
+  
+  .close:hover { color: #000; }
+  
+  .alert-section {
+    margin-bottom: 30px;
+  }
+  
+  .alert {
+    padding: 15px;
+    border-radius: 8px;
+    margin-bottom: 15px;
+  }
+  
+  .alert-danger {
+    background: #f8d7da;
+    border: 1px solid #f5c6cb;
+    color: #721c24;
+  }
+  
+  .alert-warning {
+    background: #fff3cd;
+    border: 1px solid #ffeaa7;
+    color: #856404;
+  }
+  
+  .payment-history {
+    background: rgba(255,255,255,0.95);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    margin-top: 30px;
+  }
+  
+  .history-header {
+    background: #34495e;
+    color: white;
+    padding: 15px 20px;
+    font-size: 18px;
+    font-weight: bold;
+  }
+</style>
+
+<div class="accounts-container">
+  <h1>📑 Accounts Payable Management</h1>
+  
+  <!-- Alerts Section -->
+  <div class="alert-section">
+    {% if overdue_count > 0 %}
+    <div class="alert alert-danger">
+      <strong>⚠️ URGENT:</strong> You have {{ overdue_count }} overdue payments totaling ₱{{ "%.2f"|format(overdue_amount) }}
+    </div>
+    {% endif %}
+    
+    {% if due_soon_count > 0 %}
+    <div class="alert alert-warning">
+      <strong>📅 REMINDER:</strong> {{ due_soon_count }} payments due within 7 days totaling ₱{{ "%.2f"|format(due_soon_amount) }}
+    </div>
+    {% endif %}
+  </div>
+  
+  <!-- Summary Cards -->
+  <div class="accounts-header">
+    <div class="summary-card">
+      <div class="summary-value total-payable">₱{{ "%.2f"|format(total_payable) if total_payable else "0.00" }}</div>
+      <div class="summary-label">Total Payable</div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-value overdue">₱{{ "%.2f"|format(overdue_amount) if overdue_amount else "0.00" }}</div>
+      <div class="summary-label">Overdue Amount</div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-value due-soon">₱{{ "%.2f"|format(due_soon_amount) if due_soon_amount else "0.00" }}</div>
+      <div class="summary-label">Due Within 7 Days</div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-value paid-this-month">₱{{ "%.2f"|format(paid_this_month) if paid_this_month else "0.00" }}</div>
+      <div class="summary-label">Paid This Month</div>
+    </div>
+  </div>
+  
+  <!-- Add New Account Form -->
+  <div class="accounts-form">
+    <h2>Add New Account Payable</h2>
+    <form method="POST" action="{{ url_for('accounts_add') }}">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Company/Vendor Name *</label>
+          <input type="text" name="company" placeholder="Enter company name" required>
+        </div>
+        <div class="form-group">
+          <label>Contact Person</label>
+          <input type="text" name="contact_person" placeholder="Contact person">
+        </div>
+        <div class="form-group">
+          <label>Phone Number</label>
+          <input type="tel" name="phone" placeholder="Contact phone">
+        </div>
+      </div>
+      
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Invoice Number</label>
+          <input type="text" name="invoice_number" placeholder="Invoice/Reference #">
+        </div>
+        <div class="form-group">
+          <label>Category</label>
+          <select name="category">
+            <option value="Supplies">Supplies</option>
+            <option value="Equipment">Equipment</option>
+            <option value="Services">Services</option>
+            <option value="Utilities">Utilities</option>
+            <option value="Rent">Rent</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Priority</label>
+          <select name="priority">
+            <option value="Medium">Medium</option>
+            <option value="High">High</option>
+            <option value="Low">Low</option>
+          </select>
+        </div>
+      </div>
+      
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Amount Payable (₱) *</label>
+          <input type="number" name="payable" step="0.01" min="0.01" placeholder="0.00" required>
+        </div>
+        <div class="form-group">
+          <label>Invoice Date</label>
+          <input type="date" name="invoice_date">
+        </div>
+        <div class="form-group">
+          <label>Due Date *</label>
+          <input type="date" name="due_date" required>
+        </div>
+      </div>
+      
+      <div class="form-grid">
+        <div class="form-group" style="grid-column: 1 / -1;">
+          <label>Payment Terms</label>
+          <input type="text" name="payment_terms" placeholder="e.g., Net 30, COD, etc.">
+        </div>
+      </div>
+      
+      <div class="form-grid">
+        <div class="form-group" style="grid-column: 1 / -1;">
+          <label>Description/Notes</label>
+          <textarea name="description" rows="3" placeholder="Description of goods/services or additional notes"></textarea>
+        </div>
+      </div>
+      
+      <button type="submit" class="btn-primary">Add Account Payable</button>
+    </form>
+  </div>
+  
+  <!-- Accounts Payable Table -->
+  <div class="accounts-table">
+    <div class="table-header">
+      <h2>Accounts Payable</h2>
+      <div class="table-controls">
+        <input type="text" class="search-box" id="searchInput" placeholder="Search accounts..." onkeyup="searchTable()">
+        <select class="filter-select" id="statusFilter" onchange="filterByStatus()">
+          <option value="">All Status</option>
+          <option value="overdue">Overdue</option>
+          <option value="due-soon">Due Soon</option>
+          <option value="pending">Pending</option>
+          <option value="paid">Paid</option>
+        </select>
+        <select class="filter-select" id="categoryFilter" onchange="filterByCategory()">
+          <option value="">All Categories</option>
+          <option value="Supplies">Supplies</option>
+          <option value="Equipment">Equipment</option>
+          <option value="Services">Services</option>
+          <option value="Utilities">Utilities</option>
+          <option value="Rent">Rent</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+    </div>
+    
+    <table id="accountsTable">
+      <thead>
+        <tr>
+          <th>Company</th>
+          <th>Invoice #</th>
+          <th>Category</th>
+          <th>Amount</th>
+          <th>Invoice Date</th>
+          <th>Due Date</th>
+          <th>Days Until Due</th>
+          <th>Status</th>
+          <th>Priority</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for acc in accounts_data %}
+        <tr class="{% if acc.days_overdue > 0 %}overdue-row{% elif acc.days_until_due <= 7 and acc.days_until_due >= 0 %}due-soon-row{% endif %}">
+          <td>
+            <strong>{{ acc.company }}</strong>
+            {% if acc.contact_person %}
+            <br><small>{{ acc.contact_person }}</small>
+            {% endif %}
+          </td>
+          <td>{{ acc.invoice_number or '-' }}</td>
+          <td>{{ acc.category or 'Other' }}</td>
+          <td class="amount">₱{{ "%.2f"|format(acc.payable) }}</td>
+          <td>{{ acc.invoice_date.strftime('%Y-%m-%d') if acc.invoice_date else '-' }}</td>
+          <td>{{ acc.due_date.strftime('%Y-%m-%d') if acc.due_date else '-' }}</td>
+          <td>
+            {% if acc.days_overdue > 0 %}
+              <span style="color: #e74c3c; font-weight: bold;">{{ acc.days_overdue }} days overdue</span>
+            {% elif acc.days_until_due == 0 %}
+              <span style="color: #f39c12; font-weight: bold;">Due Today</span>
+            {% elif acc.days_until_due > 0 %}
+              <span style="{% if acc.days_until_due <= 7 %}color: #f39c12{% else %}color: #27ae60{% endif %};">{{ acc.days_until_due }} days</span>
+            {% else %}
+              <span style="color: #7f8c8d;">-</span>
+            {% endif %}
+          </td>
+          <td>
+            <span class="status-badge 
+            {% if acc.status == 'paid' %}status-paid
+            {% elif acc.days_overdue > 0 %}status-overdue
+            {% elif acc.days_until_due <= 7 and acc.days_until_due >= 0 %}status-due-soon
+            {% else %}status-pending
+            {% endif %}">
+            {% if acc.status == 'paid' %}Paid
+            {% elif acc.days_overdue > 0 %}Overdue
+            {% elif acc.days_until_due <= 7 and acc.days_until_due >= 0 %}Due Soon
+            {% else %}Pending
+            {% endif %}
+            </span>
+          </td>
+          <td class="priority-{{ acc.priority|lower if acc.priority else 'medium' }}">
+            {{ acc.priority or 'Medium' }}
+          </td>
+          <td>
+            <div class="action-buttons">
+              {% if acc.status != 'paid' %}
+              <button class="btn-small btn-pay" onclick="markAsPaid({{ acc.id }})">Pay</button>
+              {% endif %}
+              <button class="btn-small btn-edit" onclick="editAccount({{ acc.id }})">Edit</button>
+              <button class="btn-small btn-delete" onclick="deleteAccount({{ acc.id }})">Delete</button>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="10" style="text-align: center; padding: 30px; color: #666;">
+            No accounts payable recorded yet. Add your first account above!
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  
+  <!-- Payment History -->
+  <div class="payment-history">
+    <div class="history-header">Recent Payment History</div>
+    <table>
+      <thead>
+        <tr>
+          <th>Date Paid</th>
+          <th>Company</th>
+          <th>Invoice #</th>
+          <th>Amount</th>
+          <th>Payment Method</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for payment in payment_history %}
+        <tr>
+          <td>{{ payment.date_paid.strftime('%Y-%m-%d') }}</td>
+          <td>{{ payment.company }}</td>
+          <td>{{ payment.invoice_number or '-' }}</td>
+          <td class="amount">₱{{ "%.2f"|format(payment.amount) }}</td>
+          <td>{{ payment.payment_method or 'Cash' }}</td>
+          <td>{{ payment.notes or '-' }}</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" style="text-align: center; padding: 20px; color: #666;">
+            No payments recorded yet
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Payment Modal -->
+<div id="paymentModal" class="modal">
+  <div class="modal-content">
+    <span class="close" onclick="closeModal('paymentModal')">&times;</span>
+    <h2>Record Payment</h2>
+    <form id="paymentForm" method="POST" action="{{ url_for('accounts_pay') }}">
+      <input type="hidden" id="paymentAccountId" name="account_id">
+      <div class="form-group">
+        <label>Payment Date:</label>
+        <input type="date" name="payment_date" required>
+      </div>
+      <div class="form-group">
+        <label>Payment Method:</label>
+        <select name="payment_method">
+          <option value="Cash">Cash</option>
+          <option value="Check">Check</option>
+          <option value="Bank Transfer">Bank Transfer</option>
+          <option value="Online Payment">Online Payment</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Reference Number:</label>
+        <input type="text" name="reference_number" placeholder="Check #, Transfer ID, etc.">
+      </div>
+      <div class="form-group">
+        <label>Payment Notes:</label>
+        <textarea name="notes" rows="3" placeholder="Any additional notes about this payment"></textarea>
+      </div>
+      <button type="submit" class="btn-primary">Record Payment</button>
+    </form>
+  </div>
+</div>
+
+<script>
+  // Search functionality
+  function searchTable() {
+    const input = document.getElementById('searchInput');
+    const filter = input.value.toLowerCase();
+    const table = document.getElementById('accountsTable');
+    const rows = table.getElementsByTagName('tr');
+    
+    for (let i = 1; i < rows.length; i++) {
+      const cells = rows[i].getElementsByTagName('td');
+      let found = false;
+      
+      for (let j = 0; j < cells.length; j++) {
+        if (cells[j].textContent.toLowerCase().indexOf(filter) > -1) {
+          found = true;
+          break;
+        }
+      }
+      
+      rows[i].style.display = found ? '' : 'none';
+    }
+  }
+  
+  // Filter by status
+  function filterByStatus() {
+    const select = document.getElementById('statusFilter');
+    const filter = select.value.toLowerCase();
+    const table = document.getElementById('accountsTable');
+    const rows = table.getElementsByTagName('tr');
+    
+    for (let i = 1; i < rows.length; i++) {
+      const statusCell = rows[i].getElementsByClassName('status-badge')[0];
+      if (statusCell) {
+        const status = statusCell.textContent.toLowerCase().trim();
+        rows[i].style.display = (filter === '' || status.includes(filter.replace('-', ' '))) ? '' : 'none';
+      }
+    }
+  }
+  
+  // Filter by category
+  function filterByCategory() {
+    const select = document.getElementById('categoryFilter');
+    const filter = select.value;
+    const table = document.getElementById('accountsTable');
+    const rows = table.getElementsByTagName('tr');
+    
+    for (let i = 1; i < rows.length; i++) {
+      const categoryCell = rows[i].getElementsByTagName('td')[2];
+      if (categoryCell) {
+        const category = categoryCell.textContent.trim();
+        rows[i].style.display = (filter === '' || category === filter) ? '' : 'none';
+      }
+    }
+  }
+  
+  // Mark account as paid
+  function markAsPaid(accountId) {
+    document.getElementById('paymentAccountId').value = accountId;
+    document.getElementById('paymentModal').style.display = 'block';
+    
+    // Set today's date as default
+    const today = new Date().toISOString().split('T')[0];
+    document.querySelector('input[name="payment_date"]').value = today;
+  }
+  
+  // Edit account
+  function editAccount(accountId) {
+    window.location.href = `/accounts/edit/${accountId}`;
+  }
+  
+  // Delete account
+  function deleteAccount(accountId) {
+    if (confirm('Are you sure you want to delete this account? This action cannot be undone.')) {
+      const form = document.createElement('form');
+      form.method = 'POST';
+      form.action = '/accounts/delete';
+      
+      const idInput = document.createElement('input');
+      idInput.type = 'hidden';
+      idInput.name = 'account_id';
+      idInput.value = accountId;
+      
+      form.appendChild(idInput);
+      document.body.appendChild(form);
+      form.submit();
+    }
+  }
+  
+  // Close modal
+  function closeModal(modalId) {
+    document.getElementById(modalId).style.display = 'none';
+  }
+  
+  // Close modal when clicking outside
+  window.onclick = function(event) {
+    const modals = document.querySelectorAll('.modal');
+    modals.forEach(modal => {
+      if (event.target == modal) {
+        modal.style.display = 'none';
+      }
+    });
+  }
+  
+  // Set minimum due date to today
+  document.addEventListener('DOMContentLoaded', function() {
+    const dueDateInput = document.querySelector('input[name="due_date"]');
+    if (dueDateInput) {
+      const today = new Date().toISOString().split('T')[0];
+      dueDateInput.min = today;
+    }
+  });
+</script>
+
+{% endblock %}
